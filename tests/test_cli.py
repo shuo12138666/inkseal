@@ -19,7 +19,7 @@ def test_module_cli_from_other_directory(config, tmp_path):
             check=True,
         ).stdout
 
-    assert "0.1.0" in run("--version")
+    assert "0.2.0" in run("--version")
     assert "PASS" in run("build", config)
     assert "合计" in run("stats", config)
     assert json.loads(run("stats", config, "--json"))["total"]["effective"] == 244

@@ -3,7 +3,7 @@
 [![CI](https://github.com/shuo12138666/inkseal/actions/workflows/ci.yml/badge.svg)](https://github.com/shuo12138666/inkseal/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-1b5557)](pyproject.toml)
 [![License](https://img.shields.io/badge/license-MIT-b25c36)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.1.0-37424d)](CITATION.cff)
+[![Version](https://img.shields.io/badge/version-0.2.0-37424d)](CITATION.cff)
 
 **Markdown in. A book and two verifiable fingerprints out.**
 
