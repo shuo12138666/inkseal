@@ -208,12 +208,18 @@ def archive(files: dict[str, bytes]) -> bytes:
     return buffer.getvalue()
 
 
-def build(book: Book) -> Path:
+class AuditError(ValueError):
+    def __init__(self, report):
+        super().__init__(report.summary())
+        self.report = report
+
+
+def build(book: Book, *, punctuation: bool = False) -> Path:
     from .audit import audit
 
     data = archive(publication(book, stamp()))
-    result = audit(io.BytesIO(data))
+    result = audit(io.BytesIO(data), punctuation=punctuation)
     if not result.ok:
-        raise ValueError(result.summary())
+        raise AuditError(result)
     atomic_write(book.output, data)
     return book.output

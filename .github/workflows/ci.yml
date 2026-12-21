@@ -31,6 +31,9 @@ jobs:
           inkseal stats book.toml --json dist/stats.json
           inkseal attest book.toml
           inkseal audit dist/tide-post.epub --punctuation
+          inkseal verify dist/
+          inkseal release book.toml --punctuation
+          inkseal verify dist/
       - name: Verify both hashes independently
         working-directory: examples/sample-book/dist
         run: |

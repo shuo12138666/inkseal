@@ -13,7 +13,7 @@
 
 ## English
 
-Turn a folder of Chinese or English chapters into a reflowable EPUB 3. Count the reading text, prepare a first-and-last-page sample and inspect the packaged book. All four commands run locally on Python 3.11+ with **no third-party runtime dependencies**.
+Turn a folder of Chinese or English chapters into a reflowable EPUB 3. Count the reading text, prepare a first-and-last-page sample, inspect the packaged book, and verify or produce a complete release in one step. All commands run locally on Python 3.11+ with **no third-party runtime dependencies**.
 
 A new cover changes the download. Did it change a sentence? Compare the text hash on the colophon with the hash of the UTF-8 manuscript. To verify the exact download, compare the separate EPUB hash.
 
@@ -27,6 +27,9 @@ inkseal build examples/sample-book/book.toml
 inkseal stats examples/sample-book/book.toml
 inkseal attest examples/sample-book/book.toml
 inkseal audit examples/sample-book/dist/tide-post.epub --punctuation
+inkseal verify examples/sample-book/dist/
+# Or run build -> audit -> attest -> verify in one step:
+inkseal release examples/sample-book/book.toml --punctuation
 ```
 
 The original miniature [潮汐邮局](examples/sample-book/shore/01-window.md) has two volumes, four chapters and one note called twice. Both calls have their own return link. The book contains **234 Han characters, 7 English words and 3 number tokens**, or **244 effective units**.
@@ -36,7 +39,9 @@ The original miniature [潮汐邮局](examples/sample-book/shore/01-window.md) h
 | `build` | `book.toml` | EPUB 3 with an SVG or supplied cover, title page, colophon, volume openers, chapters, HTML navigation and NCX |
 | `stats` | TOML, Markdown file or folder | Aligned volume and chapter counts, or UTF-8 JSON |
 | `attest` | `book.toml` | Plain manuscript, a logical-page sample and a two-layer SHA-256 record |
-| `audit` | `book.epub` | Offline PASS / FAIL report, optionally checking Chinese punctuation |
+| `audit` | `book.epub` | Offline PASS / FAIL report (including TOC vs spine reading order), optionally checking Chinese punctuation |
+| `verify` | `dist/`, `book.toml`, or `ATTESTATION_SHA256.txt` | Independently verify `manuscript_plain.txt`, EPUB, OPF/colophon hash binding, and sample against `ATTESTATION_SHA256.txt` |
+| `release` | `book.toml` | Run `build` → `audit` → `attest` → `verify` in one step so EPUB and fingerprints always stay in sync |
 
 ```sh
 inkseal stats examples/sample-book --json
@@ -92,7 +97,7 @@ See [a repeated note](examples/sample-book/shore/02-stamp.md) and [a cross-chapt
 
 ## Two hashes
 
-`dist/` sits beside the configuration. `attest` builds a missing EPUB and compares an existing package with the current sources. A stale edition is rejected. Rebuild deliberately with `build`.
+`dist/` sits beside the configuration. `attest` builds a missing EPUB and compares an existing package with the current sources. A stale edition is rejected. Rebuild deliberately with `build` (which warns on `stderr` if an existing attestation in `dist/` becomes stale), verify any release directory anytime with `inkseal verify dist/`, or run `inkseal release book.toml` to refresh all artifacts atomically.
 
 ```text
 dist/
@@ -127,7 +132,7 @@ Hashes can be compared with a separately retained record. The local clock provid
 
 ## Checks
 
-The builder validates the archive before replacing an existing book. The offline checker enforces a single-package EPUB 3 profile with both navigation formats. It checks ZIP headers and CRCs, unwanted files, container and OPF metadata, manifest coverage, spine bindings, XML, per-document unique IDs, relative destinations, fragments and return links. It neither extracts files nor requests remote URLs. Limits are 20,000 entries, 64 MiB per member and 256 MiB uncompressed in total.
+The builder validates the archive before replacing an existing book. The offline checker enforces a single-package EPUB 3 profile with both navigation formats. It checks ZIP headers and CRCs, unwanted files, container and OPF metadata, manifest coverage, spine bindings, linear spine reading order against TOC order (while ignoring non-TOC resources such as cover or nav pages), XML, per-document unique IDs, relative destinations, fragments and return links. It neither extracts files nor requests remote URLs. Limits are 20,000 entries, 64 MiB per member and 256 MiB uncompressed in total.
 
 `--punctuation` checks matched and nested `“”`, `（）` and `《》` within each XHTML body. Review intentional exceptions. The checker targets this publishing workflow and does not implement every W3C rule. For independent conformance checks see [EPUBCheck](https://www.w3.org/publishing/epubcheck/) and the [EPUB specification](https://www.w3.org/TR/epub-33/).
 
@@ -135,7 +140,7 @@ Exit codes are `0` for success, `1` for a failed audit and `2` for invalid input
 
 ## 中文
 
-**inkseal 是一个面向中英混排书稿的本地出版工具。** 安装和四条核心命令见[快速开始](#quickstart)。运行时只用 Python 3.11 及以上标准库，书稿和成书留在本机。
+**inkseal 是一个面向中英混排书稿的本地出版工具。** 安装和核心命令见[快速开始](#quickstart)。运行时只用 Python 3.11 及以上标准库，书稿和成书留在本机。
 
 ### 编书
 
@@ -160,9 +165,11 @@ Exit codes are `0` for success, `1` for a failed audit and `2` for invalid input
 
 请将清单另行妥善保管。时间取自本机，指纹可用于后续比对。抽样规则可配置，具体材料以接收机构的要求为准。
 
-### 交付前检查
+### 交付前检查与一键发行
 
-`audit` 逐项输出 PASS、FAIL 或 SKIP，失败返回非零退出码。开启 `--punctuation` 会额外检查中文引号、全角圆括号和书名号。检查器按本工具的双导航出版要求工作，外部网址不联网验证。
+`audit` 逐项输出 PASS、FAIL 或 SKIP，失败返回非零退出码；同时核对线性 `spine` 阅读顺序与目录顺序是否一致（合理跳过封面、导航页等不参与目录排序的资源）。开启 `--punctuation` 会额外检查中文引号、全角圆括号和书名号。检查器按本工具的双导航出版要求工作，外部网址不联网验证。
+
+重新运行 `build` 覆盖旧书后，若 `dist/attestation/ATTESTATION_SHA256.txt` 已过期，程序会在 `stderr` 给出明确提醒。你也可以随时运行 `inkseal verify dist/` 独立核对发行目录内全部文件与指纹清单是否一致，或直接运行 `inkseal release book.toml` 一次完成“**构建 → 审计 → 存证 → 最终核验**”。
 
 ## Development
 

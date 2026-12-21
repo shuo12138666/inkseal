@@ -7,7 +7,7 @@ from datetime import datetime
 
 import pytest
 
-from inkseal.attest import attest, sample
+from inkseal.attest import attest, sample, verify
 from inkseal.book import load, stats_input
 from inkseal.cli import main
 from inkseal.epub import build
@@ -143,3 +143,87 @@ def test_sample_overrides(book):
     selection = (out / "registration_sample.txt").read_text(encoding="utf-8")
     assert "Page 1]" in selection and "Page 25]" in selection
     assert "Page 2]" not in selection
+
+
+def test_verify_and_stale_warning_after_rebuild(config, capsys):
+    assert main(["build", str(config)]) == 0
+    assert main(["attest", str(config)]) == 0
+    capsys.readouterr()
+
+    dist = config.parent / "dist"
+    assert verify(dist).ok
+    assert verify(config).ok
+    assert verify(dist / "attestation" / "ATTESTATION_SHA256.txt").ok
+    assert main(["verify", str(dist)]) == 0
+    assert "PASS · 0 issue(s)" in capsys.readouterr().out
+
+    # Edit manuscript and rebuild without re-running attest.
+    with (config.parent / "island/reply.md").open("a", encoding="utf-8") as f:
+        f.write("\n\n灯塔又亮了一次。")
+    assert main(["build", str(config)]) == 0
+    captured = capsys.readouterr()
+    assert "PASS" in captured.out
+    assert "WARN" in captured.err and "stale" in captured.err
+
+    stale_res = verify(dist)
+    assert not stale_res.ok
+    assert "EPUB" in stale_res.issues
+    assert "BINDING" in stale_res.issues
+    assert main(["verify", str(dist)]) == 1
+    assert "[FAIL] EPUB" in capsys.readouterr().out
+
+    # One-command release refreshes build, audit, attestation, and verification.
+    assert main(["release", str(config), "--punctuation"]) == 0
+    rel_out = capsys.readouterr().out
+    assert "PASS · 0 issue(s)" in rel_out
+    assert "SHA-256" in rel_out
+    assert verify(dist).ok
+
+
+def test_verify_tampering_and_legacy_record(book):
+    out = attest(book)
+    dist = book.output.parent
+    record_path = out / "ATTESTATION_SHA256.txt"
+    original_record = record_path.read_text(encoding="utf-8")
+
+    # Legacy v0.1.0 records lacked a SHA-256 line under Sample; size check still succeeds.
+    lines = original_record.splitlines(keepends=True)
+    legacy = "".join(
+        line
+        for i, line in enumerate(lines)
+        if not (i > 0 and "registration_sample.txt" in "".join(lines[max(0, i - 2) : i]) and line.startswith("SHA-256 "))
+    )
+    record_path.write_text(legacy, encoding="utf-8")
+    assert verify(dist).ok
+
+    # Restore full record and verify tampering detection on sample and text.
+    record_path.write_text(original_record, encoding="utf-8")
+    sample_path = out / "registration_sample.txt"
+    sample_bytes = sample_path.read_bytes()
+    sample_path.write_bytes(sample_bytes + b"!")
+    res = verify(dist)
+    assert not res.ok and set(res.issues) == {"SAMPLE"}
+    sample_path.write_bytes(sample_bytes)
+
+    plain_path = out / "manuscript_plain.txt"
+    plain_path.write_bytes(plain_path.read_bytes() + b"!")
+    res = verify(dist)
+    assert not res.ok and {"TEXT", "BINDING"}.issubset(res.issues)
+
+
+def test_release_punctuation_failure_keeps_previous_good_release(config, capsys):
+    assert main(["release", str(config), "--punctuation"]) == 0
+    capsys.readouterr()
+    dist = config.parent / "dist"
+    good_epub = (dist / "tide-post.epub").read_bytes()
+    good_record = (dist / "attestation" / "ATTESTATION_SHA256.txt").read_bytes()
+
+    with (config.parent / "shore/01-window.md").open("a", encoding="utf-8") as f:
+        f.write("\n\n“未闭合引号")
+
+    assert main(["release", str(config), "--punctuation"]) == 1
+    out = capsys.readouterr().out
+    assert "[FAIL] PUNCTUATION" in out
+    assert (dist / "tide-post.epub").read_bytes() == good_epub
+    assert (dist / "attestation" / "ATTESTATION_SHA256.txt").read_bytes() == good_record
+    assert verify(dist).ok

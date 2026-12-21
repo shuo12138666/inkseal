@@ -26,4 +26,6 @@ def test_module_cli_from_other_directory(config, tmp_path):
     assert "SHA-256" in run("attest", config, "--pages", 1, "--chars-per-page", 12)
     epub = config.parent / "dist/tide-post.epub"
     assert "PASS · 0 issue(s)" in run("audit", epub, "--punctuation")
+    assert "PASS · 0 issue(s)" in run("verify", config.parent / "dist")
+    assert "PASS · 0 issue(s)" in run("release", config, "--punctuation", "--pages", 1, "--chars-per-page", 12)
     assert not (tmp_path / "dist").exists()

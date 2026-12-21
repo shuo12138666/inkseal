@@ -226,10 +226,17 @@ def _package(files, docs, report):
     refs = opf.findall("o:spine/o:itemref", ns)
     if not refs:
         report.fail("MANIFEST", "Empty spine")
+    spine_files, seen_refs = [], set()
     for ref in refs:
         key = ref.get("idref")
         if key not in items or types[items[key]] not in (TYPES[".xhtml"], TYPES[".svg"]):
             report.fail("MANIFEST", f"Unresolved spine item: {key}")
+        elif key in seen_refs:
+            report.fail("MANIFEST", f"Duplicate spine item: {key}")
+        else:
+            seen_refs.add(key)
+            if ref.get("linear", "yes") != "no":
+                spine_files.append(items[key])
     report.completed.add("MANIFEST")
     nav = docs.get(navs[0]) if len(navs) == 1 else None
     toc = (
@@ -266,6 +273,21 @@ def _package(files, docs, report):
                     types.get(p) not in (TYPES[".xhtml"], TYPES[".svg"]) for p, _ in html_targets
                 ):
                     report.fail("NAV", "Navigation target is not a content document")
+                else:
+                    spine_pos = {file: idx for idx, file in enumerate(spine_files)}
+                    prev_file, prev_idx = None, -1
+                    for path, _ in html_targets:
+                        idx = spine_pos.get(path)
+                        if idx is None:
+                            report.fail("NAV", f"Navigation target not in linear spine: {path}")
+                            continue
+                        if idx < prev_idx:
+                            report.fail(
+                                "NAV",
+                                f"Spine reading order disagrees with TOC: {path} precedes {prev_file}",
+                            )
+                        else:
+                            prev_file, prev_idx = path, idx
             except ValueError as e:
                 report.fail("NAV", f"Invalid table of contents URL: {e}")
     report.completed.add("NAV")

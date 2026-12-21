@@ -155,3 +155,63 @@ def test_bad_zip_and_cli_exit(tmp_path, capsys):
 def test_malformed_or_external_entity_is_rejected(files):
     files["EPUB/ch0001.xhtml"] = b'<!DOCTYPE html [<!ENTITY x "hi">]><html/>'
     assert "XML" in check(files).issues
+
+
+def test_swapped_spine_chapters_detected(files):
+    opf = files["EPUB/content.opf"].decode("utf-8")
+    # Locate the last two itemrefs (ch0003 and ch0004) and swap them in spine only.
+    import re
+
+    refs = re.findall(r'<itemref idref="[^"]+"/>', opf)
+    assert len(refs) >= 2
+    pair = refs[-2] + "\n" + refs[-1]
+    swapped = refs[-1] + "\n" + refs[-2]
+    assert pair in opf
+    files["EPUB/content.opf"] = opf.replace(pair, swapped, 1).encode("utf-8")
+    result = check(files)
+    assert not result.ok
+    assert set(result.issues) == {"NAV"}
+    assert "Spine reading order disagrees with TOC" in result.summary()
+
+
+def test_duplicate_spine_itemref_and_nonlinear_toc_target(files):
+    import re
+
+    opf = files["EPUB/content.opf"].decode("utf-8")
+    refs = re.findall(r'<itemref idref="[^"]+"/>', opf)
+    dup = dict(files)
+    dup["EPUB/content.opf"] = opf.replace(refs[-1], refs[-1] + "\n" + refs[-1], 1).encode("utf-8")
+    assert "MANIFEST" in check(dup).issues
+
+    nonlin = dict(files)
+    nonlin["EPUB/content.opf"] = opf.replace(
+        refs[-1], refs[-1].replace("/>", ' linear="no"/>'), 1
+    ).encode("utf-8")
+    res = check(nonlin)
+    assert not res.ok and "NAV" in res.issues
+    assert "not in linear spine" in res.summary()
+
+
+def test_same_file_fragment_toc_entries_pass_spine_order(files):
+    # Adding a second TOC link pointing to a heading anchor inside the same chapter stays monotonic.
+    ch1 = files["EPUB/ch0001.xhtml"].decode("utf-8")
+    assert 'id="sec-extra"' not in ch1
+    files["EPUB/ch0001.xhtml"] = ch1.replace("</h1>", '</h1><p id="sec-extra">注</p>', 1).encode(
+        "utf-8"
+    )
+    edit(
+        files,
+        "nav.xhtml",
+        '<li><a href="ch0001.xhtml">',
+        '<li><a href="ch0001.xhtml">前段</a></li><li><a href="ch0001.xhtml#sec-extra">',
+    )
+    edit(
+        files,
+        "toc.ncx",
+        '<content src="ch0001.xhtml"/>',
+        '<content src="ch0001.xhtml"/></navPoint>'
+        '<navPoint id="pt_extra" playOrder="99"><navLabel><text>前段</text></navLabel>'
+        '<content src="ch0001.xhtml#sec-extra"/>',
+    )
+    res = check(files)
+    assert res.ok, res.summary()
