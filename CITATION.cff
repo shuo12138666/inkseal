@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use inkseal in your work, please cite this software."
+type: software
+title: inkseal
+version: 0.1.0
+authors:
+  - family-names: "Shuo"
+    affiliation: "Australian National University (ANU)"
+    orcid: "https://orcid.org/0009-0008-8039-6418"
+repository-code: "https://github.com/shuo12138666/inkseal"
+license: MIT

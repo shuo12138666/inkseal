@@ -1,0 +1,24 @@
+[book]
+title = "潮汐邮局"
+author = "苇舟"
+language = "zh-CN"
+filename = "tide-post.epub"
+theme = "paper"
+copyright = "© 苇舟 · inkseal 原创示例"
+
+[metadata]
+publisher = "小岬印社"
+subject = "微型小说"
+edition = "岸边初版"
+
+[[volumes]]
+title = "上卷 · 落潮"
+directory = "shore"
+
+[[volumes]]
+title = "下卷 · 涨潮"
+chapters = ["island/bell.md", "island/reply.md"]
+
+[attestation]
+chars_per_page = 500
+pages = 30

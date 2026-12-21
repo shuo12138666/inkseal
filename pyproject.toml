@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "inkseal"
+version = "0.1.0"
+description = "Build, count, attest and check Chinese/English Markdown books locally."
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{name = "Shuo"}]
+license = "MIT"
+keywords = ["epub", "markdown", "publishing", "chinese", "attestation"]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+inkseal = "inkseal.cli:main"
+
+[project.urls]
+Repository = "https://github.com/shuo12138666/inkseal"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

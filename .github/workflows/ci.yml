@@ -1,0 +1,51 @@
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install project and test extras
+        run: python -m pip install -e ".[dev]"
+      - name: Run tests
+        run: pytest -v
+      - name: Build and inspect the sample
+        working-directory: examples/sample-book
+        run: |
+          inkseal build book.toml
+          inkseal stats book.toml
+          inkseal stats book.toml --json dist/stats.json
+          inkseal attest book.toml
+          inkseal audit dist/tide-post.epub --punctuation
+      - name: Verify both hashes independently
+        working-directory: examples/sample-book/dist
+        run: |
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          report = json.loads(Path("stats.json").read_bytes())
+          assert report["total"]["effective"] == 244
+          att = Path("attestation")
+          record = (att / "ATTESTATION_SHA256.txt").read_text(encoding="utf-8")
+          for path in (att / "manuscript_plain.txt", Path("tide-post.epub")):
+              data = path.read_bytes()
+              digest = hashlib.sha256(data).hexdigest()
+              assert f"Bytes   {len(data)}\nSHA-256 {digest}" in record
+              if path.suffix == ".txt":
+                  assert digest == report["manuscript_sha256"]
+                  assert (att / "registration_sample.txt").read_bytes().endswith(data)
+          PY
