@@ -1125,8 +1125,8 @@ def test_nul_bytes_rejected_in_toml_and_markdown_links(tmp_path: Path):
 
     for idx, extra in enumerate(
         (
-            [f"cover = {_toml_str('art\x00.svg')}"],
-            [f"css = {_toml_str('style\x00.css')}"],
+            ["cover = " + _toml_str("art\x00.svg")],
+            ["css = " + _toml_str("style\x00.css")],
         )
     ):
         cfg_extra = _write_book(
