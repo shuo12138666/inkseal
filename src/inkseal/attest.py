@@ -5,8 +5,10 @@ from __future__ import annotations
 import hashlib
 import io
 import re
+import struct
 import xml.etree.ElementTree as ET
 import zipfile
+import zlib
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -183,7 +185,7 @@ def _parse_record(text: str) -> dict[str, dict[str, str]]:
 
 
 def _resolve_artifact(record_dir: Path, dist_root: Path, rel: str) -> Path:
-    if not rel or Path(rel).anchor or "\\" in rel:
+    if not rel or "\x00" in rel or Path(rel).anchor or "\\" in rel:
         raise ValueError(f"Unsafe artifact path in {RECORD_NAME}: {rel!r}")
     resolved = (record_dir / rel).resolve()
     if not resolved.is_relative_to(dist_root):
@@ -253,7 +255,18 @@ def _check_binding(
                     if elem.get("id") == "manuscript-sha256":
                         colophon_sha = (elem.text or "").strip()
                         break
-    except (zipfile.BadZipFile, ET.ParseError, OSError) as e:
+    except (
+        zipfile.BadZipFile,
+        ET.ParseError,
+        OSError,
+        EOFError,
+        ValueError,
+        LookupError,
+        RuntimeError,
+        NotImplementedError,
+        struct.error,
+        zlib.error,
+    ) as e:
         report.fail("BINDING", f"Unable to inspect EPUB metadata: {e}")
         report.completed.add("BINDING")
         return

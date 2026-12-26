@@ -20,7 +20,7 @@ def positive(value: int) -> int:
 
 
 def local(root: Path, relative: str) -> Path:
-    if not isinstance(relative, str) or not relative or Path(relative).anchor:
+    if not isinstance(relative, str) or not relative or "\x00" in relative or Path(relative).anchor:
         raise ValueError(f"Expected a project-relative path: {relative!r}")
     result = (root / relative).resolve()
     if not result.is_relative_to(root):
@@ -96,7 +96,8 @@ def _files(root: Path, folder: Path) -> list[Path]:
             if p.suffix.lower() == ".md" and p.is_file()
         ),
         key=lambda p: [
-            int(x) if x.isdigit() else x.casefold() for x in re.split(r"([0-9]+)", p.name)
+            int(x) if x.isascii() and x.isdigit() else x.casefold()
+            for x in re.split(r"([0-9]+)", p.name)
         ],
     )
 
