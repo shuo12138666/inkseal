@@ -57,6 +57,7 @@ HEADING = re.compile(r"^(#{1,6})[ \t]+(.+?)\s*$")
 NOTE = re.compile(r"^\[\^([\w.-]+)\]:\s*(.*)$")
 LIST = re.compile(r"^([-+*]|\d+\.)\s+(.+)$")
 RULE = re.compile(r"^(?:-{3,}|\*{3,}|_{3,})$")
+RESERVED_ID = re.compile(r"^(?:fn-\d+|fn-ref-.*|fn-back-.*)$")
 
 
 def inline(line: str, depth: int = 0) -> tuple[Run, ...]:
@@ -93,8 +94,13 @@ def walk(runs):
         yield from walk(run.children)
 
 
+def _safe_id(name: str) -> str:
+    return f"sec-{name}" if RESERVED_ID.fullmatch(name) else name
+
+
 def slug(text: str) -> str:
-    return re.sub(r"\s+", "-", re.sub(r"[^\w\s-]", "", text.lower()).strip()) or "section"
+    raw = re.sub(r"\s+", "-", re.sub(r"[^\w\s-]", "", text.lower()).strip()) or "section"
+    return _safe_id(raw)
 
 
 def parse(path: Path) -> Chapter:
@@ -163,7 +169,7 @@ def parse(path: Path) -> Chapter:
             anchor = stem
             n = 1
             while anchor in anchors:
-                anchor = f"{stem}-{n}"
+                anchor = _safe_id(f"{stem}-{n}")
                 n += 1
             anchors.add(anchor)
             blocks.append(Block(f"h{max(2, len(head[1]))}", runs, anchor))
